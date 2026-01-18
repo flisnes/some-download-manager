@@ -7,7 +7,8 @@ def get_download_links(page) -> list[str]:
     Extract all download page links from an alphabet listing page.
     Returns list of hrefs like '/vault/49227'.
     """
-    links = page.locator("a[href^='/vault/']").all()
+    # Only get links from the main hovertable, not other parts of the page
+    links = page.locator("table.hovertable tbody tr a[href^='/vault/']").all()
     return [link.get_attribute("href") for link in links]
 
 
