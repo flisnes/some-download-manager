@@ -86,6 +86,18 @@ def download_from_page(page, download_dir: Path, timeout_sec: int = 120):
     raise Exception("Download did not complete")
 
 
+def try_download(page, url: str, download_path: Path) -> dict:
+    """Attempt to download from a single URL. Returns result dict."""
+    try:
+        page.goto(url, wait_until="domcontentloaded")
+        # Brief wait for page to stabilize
+        page.wait_for_timeout(1000)
+        file_path = download_from_page(page, download_path)
+        return {"url": url, "status": "success", "file": str(file_path)}
+    except Exception as e:
+        return {"url": url, "status": "failed", "error": str(e)}
+
+
 def run_download_tests(base_url: str, letters: list[str], download_dir: str):
     download_path = Path(download_dir)
     download_path.mkdir(parents=True, exist_ok=True)
@@ -111,24 +123,13 @@ def run_download_tests(base_url: str, letters: list[str], download_dir: str):
                 print(f"  Found {len(download_links)} download links")
 
                 for link_href in download_links:
-                    # urljoin handles absolute paths like /vault/123 correctly
                     download_page_url = urljoin(base_url, link_href)
-                    try:
-                        page.goto(download_page_url, wait_until="domcontentloaded")
-                        file_path = download_from_page(page, download_path)
-                        print(f"    Downloaded: {file_path.name}")
-                        results.append({
-                            "url": download_page_url,
-                            "status": "success",
-                            "file": str(file_path)
-                        })
-                    except Exception as e:
-                        print(f"    Failed {link_href}: {e}")
-                        results.append({
-                            "url": download_page_url,
-                            "status": "failed",
-                            "error": str(e)
-                        })
+                    result = try_download(page, download_page_url, download_path)
+                    if result["status"] == "success":
+                        print(f"    Downloaded: {Path(result['file']).name}")
+                    else:
+                        print(f"    Failed {link_href}: {result['error']}")
+                    results.append(result)
 
             except Exception as e:
                 print(f"  Failed to load listing: {e}")
@@ -137,6 +138,25 @@ def run_download_tests(base_url: str, letters: list[str], download_dir: str):
                     "status": "failed",
                     "error": str(e)
                 })
+
+        # Retry failed downloads once
+        failed = [r for r in results if r["status"] == "failed"]
+        if failed:
+            print(f"\nRetrying {len(failed)} failed downloads...")
+            for result in failed:
+                url = result["url"]
+                print(f"  Retrying: {url}")
+                # Remove old failed result
+                results.remove(result)
+                # Wait before retry
+                page.wait_for_timeout(2000)
+                # Try again
+                new_result = try_download(page, url, download_path)
+                if new_result["status"] == "success":
+                    print(f"    Retry succeeded: {Path(new_result['file']).name}")
+                else:
+                    print(f"    Retry failed: {new_result['error']}")
+                results.append(new_result)
 
         browser.close()
 
@@ -156,5 +176,10 @@ if __name__ == "__main__":
 
     # Summary
     success = sum(1 for r in results if r["status"] == "success")
-    failed = sum(1 for r in results if r["status"] == "failed")
-    print(f"\nComplete: {success} succeeded, {failed} failed")
+    failed_results = [r for r in results if r["status"] == "failed"]
+    print(f"\nComplete: {success} succeeded, {len(failed_results)} failed")
+
+    if failed_results:
+        print("\nFailed URLs:")
+        for r in failed_results:
+            print(f"  {r['url']}")
