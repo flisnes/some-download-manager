@@ -98,14 +98,14 @@ def try_download(page, url: str, download_path: Path) -> dict:
         return {"url": url, "status": "failed", "error": str(e)}
 
 
-def run_download_tests(base_url: str, paths: list[str], download_dir: str):
+def run_download_tests(base_url: str, paths: list[str], download_dir: str, headless: bool = False):
     download_path = Path(download_dir)
     download_path.mkdir(parents=True, exist_ok=True)
 
     results = []
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False)  # Set to True for nightly runs
+        browser = p.chromium.launch(headless=headless)
         context = browser.new_context(accept_downloads=True)
         page = context.new_page()
 
@@ -166,13 +166,16 @@ def run_download_tests(base_url: str, paths: list[str], download_dir: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Download files from product pages")
     parser.add_argument("base_url", help="Base URL (e.g., https://www.company.com/product)")
-    parser.add_argument("--paths", default="abcdefghijklmnopqrstuvwxyz",
-                        help="Path segments to iterate through (default: a-z)")
+    parser.add_argument("--paths", default="a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z",
+                        help="Comma-separated path segments to iterate through (default: a-z)")
     parser.add_argument("--download-dir", default="./downloads",
                         help="Directory to save downloads (default: ./downloads)")
+    parser.add_argument("--headless", action="store_true",
+                        help="Run browser in headless mode (no visible window)")
     args = parser.parse_args()
 
-    results = run_download_tests(args.base_url, list(args.paths), args.download_dir)
+    paths = [p.strip() for p in args.paths.split(",")]
+    results = run_download_tests(args.base_url, paths, args.download_dir, args.headless)
 
     # Summary
     success = sum(1 for r in results if r["status"] == "success")
