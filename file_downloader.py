@@ -98,7 +98,7 @@ def try_download(page, url: str, download_path: Path) -> dict:
         return {"url": url, "status": "failed", "error": str(e)}
 
 
-def run_download_tests(base_url: str, letters: list[str], download_dir: str):
+def run_download_tests(base_url: str, paths: list[str], download_dir: str):
     download_path = Path(download_dir)
     download_path.mkdir(parents=True, exist_ok=True)
 
@@ -110,8 +110,8 @@ def run_download_tests(base_url: str, letters: list[str], download_dir: str):
         page = context.new_page()
 
         first_page = True
-        for letter in letters:
-            listing_url = f"{base_url}/{letter}"
+        for path in paths:
+            listing_url = f"{base_url}/{path}"
             print(f"Processing listing: {listing_url}")
 
             try:
@@ -166,13 +166,13 @@ def run_download_tests(base_url: str, letters: list[str], download_dir: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Download files from product pages")
     parser.add_argument("base_url", help="Base URL (e.g., https://www.company.com/product)")
-    parser.add_argument("--letters", default="abcdefghijklmnopqrstuvwxyz",
-                        help="Letters to iterate through (default: a-z)")
+    parser.add_argument("--paths", default="abcdefghijklmnopqrstuvwxyz",
+                        help="Path segments to iterate through (default: a-z)")
     parser.add_argument("--download-dir", default="./downloads",
                         help="Directory to save downloads (default: ./downloads)")
     args = parser.parse_args()
 
-    results = run_download_tests(args.base_url, list(args.letters), args.download_dir)
+    results = run_download_tests(args.base_url, list(args.paths), args.download_dir)
 
     # Summary
     success = sum(1 for r in results if r["status"] == "success")
